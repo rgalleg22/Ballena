@@ -1,1 +1,263 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dólar Observado</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1d2430;
+    --muted: #6b7380;
+    --line: #e3e6ea;
+    --accent: #1f8a5b;
+    --accent-soft: #e3f4ec;
+    --sel: #1d2430;
+    --err: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c;
+      --card: #1c2027;
+      --text: #e8eaed;
+      --muted: #9aa1ab;
+      --line: #2c323b;
+      --accent: #3ecf8e;
+      --accent-soft: #1f3a2f;
+      --sel: #e8eaed;
+      --err: #f2867e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px;
+  }
+  .wrap { width: 100%; max-width: 440px; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: .9rem; margin: 0 0 20px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .nav h2 { font-size: 1.05rem; margin: 0; text-transform: capitalize; }
+  .nav button {
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--text);
+    border-radius: 8px;
+    width: 36px; height: 36px;
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
+  .nav button:hover { background: var(--accent-soft); }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+  .dow {
+    text-align: center;
+    font-size: .75rem;
+    color: var(--muted);
+    padding: 4px 0;
+  }
+  .day {
+    aspect-ratio: 1;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font-size: .9rem;
+    cursor: pointer;
+  }
+  .day.has {
+    background: var(--accent-soft);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .day:hover { outline: 1px solid var(--accent); }
+  .day.sel { background: var(--sel); color: var(--card); }
+  .empty { aspect-ratio: 1; }
+  .result {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    min-height: 74px;
+  }
+  .result .fecha { color: var(--muted); font-size: .9rem; text-transform: capitalize; }
+  .result .valor { font-size: 2rem; font-weight: 700; margin-top: 4px; }
+  .result .nota { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+  .status { font-size: .9rem; color: var(--muted); margin-bottom: 12px; }
+  .status.err { color: var(--err); }
+  .legend { font-size: .8rem; color: var(--muted); margin-top: 12px; display: flex; align-items: center; gap: 6px; }
+  .legend span { width: 12px; height: 12px; border-radius: 3px; background: var(--accent-soft); display: inline-block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dólar Observado</h1>
+  <p class="sub">Selecciona una fecha para ver su valor.</p>
 
+  <div class="card">
+    <div id="status" class="status">Cargando datos…</div>
+
+    <div class="nav">
+      <button id="prev" aria-label="Mes anterior">‹</button>
+      <h2 id="mes"></h2>
+      <button id="next" aria-label="Mes siguiente">›</button>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <div class="legend"><span></span> Días con valor registrado</div>
+
+    <div class="result" id="result">
+      <div class="nota">Ninguna fecha seleccionada.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Los datos vienen del servidor Python (app.py); aquí no hay claves.
+  const API_URL = '/api/dolar';
+
+  const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio',
+                 'agosto','septiembre','octubre','noviembre','diciembre'];
+  const DIAS = ['Lu','Ma','Mi','Ju','Vi','Sá','Do'];
+
+  const valores = {};          // { 'YYYY-MM-DD': valor }
+  let fechasOrdenadas = [];
+  let anio, mes;               // mes 0-11
+  let seleccion = null;
+
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const clave = (a, m, d) => `${a}-${pad(m + 1)}-${pad(d)}`;
+  const formato = v => Number(v).toLocaleString('es-CL', {
+    minimumFractionDigits: 2, maximumFractionDigits: 2
+  });
+  const fechaLarga = f => {
+    const [a, m, d] = f.split('-').map(Number);
+    const dia = new Date(a, m - 1, d).toLocaleDateString('es-CL', { weekday: 'long' });
+    return `${dia} ${d} de ${MESES[m - 1]} de ${a}`;
+  };
+
+  async function cargar() {
+    let data;
+    try {
+      const resp = await fetch(API_URL);
+      data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || resp.statusText);
+    } catch (e) {
+      mostrarError('Error al obtener datos: ' + e.message);
+      iniciarCalendario(new Date());
+      return;
+    }
+    if (!data.length) {
+      mostrarError('La tabla no devolvió filas.');
+      iniciarCalendario(new Date());
+      return;
+    }
+
+    data.forEach(r => { valores[r.fecha] = r.valor; });
+    fechasOrdenadas = data.map(r => r.fecha);
+    $('status').textContent = `${data.length} registros cargados.`;
+
+    // Empieza en el mes del último dato disponible
+    const [a, m] = fechasOrdenadas[fechasOrdenadas.length - 1].split('-').map(Number);
+    iniciarCalendario(new Date(a, m - 1, 1));
+  }
+
+  function mostrarError(msg) {
+    $('status').textContent = msg;
+    $('status').classList.add('err');
+  }
+
+  function iniciarCalendario(fecha) {
+    anio = fecha.getFullYear();
+    mes = fecha.getMonth();
+    dibujar();
+  }
+
+  function dibujar() {
+    $('mes').textContent = `${MESES[mes]} ${anio}`;
+    const grid = $('grid');
+    grid.innerHTML = '';
+
+    DIAS.forEach(d => {
+      const el = document.createElement('div');
+      el.className = 'dow';
+      el.textContent = d;
+      grid.appendChild(el);
+    });
+
+    // Lunes como primer día de la semana
+    const primerDia = (new Date(anio, mes, 1).getDay() + 6) % 7;
+    const totalDias = new Date(anio, mes + 1, 0).getDate();
+
+    for (let i = 0; i < primerDia; i++) {
+      const el = document.createElement('div');
+      el.className = 'empty';
+      grid.appendChild(el);
+    }
+
+    for (let d = 1; d <= totalDias; d++) {
+      const f = clave(anio, mes, d);
+      const btn = document.createElement('button');
+      btn.className = 'day';
+      btn.textContent = d;
+      if (f in valores) btn.classList.add('has');
+      if (f === seleccion) btn.classList.add('sel');
+      btn.addEventListener('click', () => elegir(f));
+      grid.appendChild(btn);
+    }
+  }
+
+  function elegir(f) {
+    seleccion = f;
+    dibujar();
+    const res = $('result');
+
+    if (f in valores) {
+      res.innerHTML = `
+        <div class="fecha">${fechaLarga(f)}</div>
+        <div class="valor">$${formato(valores[f])}</div>`;
+      return;
+    }
+
+    // Sin valor ese día: muestra el último valor anterior disponible
+    const anterior = fechasOrdenadas.filter(x => x < f).pop();
+    res.innerHTML = `
+      <div class="fecha">${fechaLarga(f)}</div>
+      <div class="nota">Sin valor registrado para este día (fin de semana, feriado o fuera del rango).</div>
+      ${anterior ? `<div class="nota">Último valor anterior: <strong>$${formato(valores[anterior])}</strong> (${fechaLarga(anterior)})</div>` : ''}`;
+  }
+
+  $('prev').addEventListener('click', () => {
+    mes--; if (mes < 0) { mes = 11; anio--; }
+    dibujar();
+  });
+  $('next').addEventListener('click', () => {
+    mes++; if (mes > 11) { mes = 0; anio++; }
+    dibujar();
+  });
+
+  cargar();
+</script>
+</body>
+</html>
