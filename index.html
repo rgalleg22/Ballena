@@ -9,6 +9,26 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        .price-label { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #64748b; }
+        @media print {
+            @page { size: A4 portrait; margin: 12mm; }
+            body.price-print > *:not(#price-modal) { display: none !important; }
+            body.price-print { background: #fff !important; overflow: visible !important; }
+            body.price-print #price-modal {
+                position: static !important; inset: auto !important; display: block !important;
+                padding: 0 !important; margin: 0 !important; overflow: visible !important; background: #fff !important;
+            }
+            body.price-print #price-sheet {
+                box-shadow: none !important; border: none !important; border-radius: 0 !important;
+                margin: 0 !important; max-width: 100% !important; width: 100% !important;
+            }
+            body.price-print .price-actions { display: none !important; }
+            body.price-print #price-modal, body.price-print #price-sheet {
+                -webkit-print-color-adjust: exact; print-color-adjust: exact;
+            }
+        }
+    </style>
     <script>
         tailwind.config = {
             theme: {
@@ -132,9 +152,33 @@
                 <div class="grid grid-cols-1 lg:grid-cols-12">
                     <!-- Columna Izquierda: Parámetros de Carga -->
                     <div class="lg:col-span-7 p-6 sm:p-8 border-b lg:border-b-0 lg:border-r border-slate-200">
-                        <div class="flex items-center justify-between mb-6">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
                             <h2 id="form-title" class="text-xl font-bold text-[#081F4D]">Parámetros de Embarque Aéreo</h2>
-                            <span id="mode-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-[#1A5CFF]/10 text-[#1A5CFF] border border-[#1A5CFF]/20">IATA 1:167</span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span id="mode-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-[#1A5CFF]/10 text-[#1A5CFF] border border-[#1A5CFF]/20">IATA 1:167</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Servicio</span>
+                                    <select id="service-select" onchange="seleccionarServicio(this.value)" title="Servicio (tabla campaign)"
+                                        aria-label="Servicio"
+                                        class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#081F4D] focus:ring-2 focus:ring-[#1A5CFF] outline-none">
+                                        <option value="Airfreight" selected>Airfreight</option>
+                                    </select>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Origen</span>
+                                    <select id="origin-select" onchange="seleccionarOrigen(this.value)" title="Origen de la campaña (tabla campaign)"
+                                        aria-label="Origen de la campaña"
+                                        class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#081F4D] focus:ring-2 focus:ring-[#1A5CFF] outline-none">
+                                        <option value="USA" selected>USA</option>
+                                        <option value="ATL">ATL</option>
+                                    </select>
+                                </div>
+                                <button type="button" onclick="openPriceModal()" title="Ver hoja de precio (Price)"
+                                    class="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-xs font-bold px-4 py-2 rounded-full shadow-sm transition">
+                                    <i class="fa-solid fa-file-invoice-dollar"></i>
+                                    <span>Price</span>
+                                </button>
+                            </div>
                         </div>
 
                         <!-- Ruta Común -->
@@ -647,6 +691,251 @@
         </div>
     </div>
 
+    <!-- ===================== Modal: PRICE (hoja de precio referencial) ===================== -->
+    <div id="price-modal" class="hidden fixed inset-0 z-[60] bg-[#051433]/85 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+        <div id="price-sheet" class="relative mx-auto w-full max-w-4xl bg-white text-[#081F4D] rounded-2xl shadow-2xl my-4 overflow-hidden">
+
+            <!-- Barra de acciones (no se imprime) -->
+            <div class="price-actions flex flex-wrap items-center justify-between gap-3 px-5 py-3 bg-[#081F4D]">
+                <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#26E6C4]">
+                    <i class="fa-solid fa-file-invoice-dollar"></i> Price · Documento referencial
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="imprimirPrice()"
+                        class="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-3.5 py-2 rounded-full border border-white/20 transition">
+                        <i class="fa-solid fa-print"></i> <span class="hidden sm:inline">Imprimir / PDF</span>
+                    </button>
+                    <button type="button" onclick="closePriceModal()"
+                        class="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3.5 py-2 rounded-full transition">
+                        <i class="fa-solid fa-xmark"></i> Cerrar
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cabecera del documento -->
+            <div class="px-5 sm:px-9 pt-6 pb-5 border-b-2 border-[#081F4D]">
+                <div class="flex flex-wrap items-start justify-between gap-5">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-400">PSA BDP · Made for Trade</div>
+                        <h2 class="text-2xl sm:text-[28px] font-extrabold tracking-tight leading-none mt-1.5">PRICE SHEET</h2>
+                        <p class="text-xs text-slate-500 mt-1">Cotización referencial · Transporte aéreo internacional</p>
+                        <span id="price-source" style="display:none"
+                            class="mt-2 items-center gap-1.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1">
+                            <i class="fa-solid fa-database"></i> Copia local de campañas
+                        </span>
+                    </div>
+                    <img id="price-logo" alt="PSA BDP" class="h-9 sm:h-11 w-auto object-contain">
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6">
+                    <div>
+                        <div class="price-label">Fecha</div>
+                        <div id="price-date" class="text-sm font-semibold mt-0.5">—</div>
+                    </div>
+                    <div>
+                        <div class="price-label">Validez</div>
+                        <div id="price-validity" class="text-sm font-semibold mt-0.5">—</div>
+                    </div>
+                    <div>
+                        <div class="price-label">Folio</div>
+                        <div id="price-folio" class="text-sm font-semibold mt-0.5">—</div>
+                    </div>
+                    <div>
+                        <div class="price-label">Condición</div>
+                        <div id="price-incoterms-top" class="text-sm font-semibold mt-0.5">—</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="price-body" class="px-5 sm:px-9 py-6 space-y-7">
+                <!-- Detalle del embarque -->
+                <section>
+                    <h3 class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#1A5CFF] mb-3">Detalle del embarque</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-x-5 gap-y-3 rounded-xl bg-[#F6F9FC] border border-slate-200 p-4">
+                        <div>
+                            <div class="price-label">Origen</div>
+                            <div id="price-origin" class="text-sm font-semibold mt-0.5">—</div>
+                        </div>
+                        <div>
+                            <div class="price-label">Destino</div>
+                            <div id="price-destination" class="text-sm font-semibold mt-0.5">—</div>
+                        </div>
+                        <div>
+                            <div class="price-label">Incoterm</div>
+                            <div id="price-incoterms" class="text-sm font-semibold mt-0.5">—</div>
+                        </div>
+                        <div>
+                            <div class="price-label">Tipo de carga</div>
+                            <div id="price-cargo" class="text-sm font-semibold mt-0.5">—</div>
+                        </div>
+                        <div>
+                            <div class="price-label">Tránsito</div>
+                            <div id="price-transit" class="text-sm font-semibold mt-0.5">—</div>
+                        </div>
+                        <div>
+                            <div class="price-label">AOL</div>
+                            <div id="price-aol" class="text-sm font-semibold mt-0.5">—</div>
+                        </div>
+                        <div>
+                            <div class="price-label">AOD</div>
+                            <div id="price-aod" class="text-sm font-semibold mt-0.5">—</div>
+                        </div>
+                        <div>
+                            <div class="price-label">Vía</div>
+                            <div id="price-via" class="text-sm font-semibold mt-0.5">—</div>
+                        </div>
+                        <div>
+                            <div class="price-label">Servicio / equipo</div>
+                            <div id="price-service" class="text-sm font-semibold mt-0.5">—</div>
+                        </div>
+                        <div>
+                            <div class="price-label">Peso bruto</div>
+                            <div id="price-kg-total" class="text-sm font-semibold mt-0.5">—</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Aviso de peso fuera de rango -->
+                <div id="price-warning" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
+                    <div class="flex items-start gap-3 text-sm text-amber-900">
+                        <i class="fa-solid fa-triangle-exclamation mt-0.5"></i>
+                        <div>
+                            <div id="price-warning-text"></div>
+                            <div class="mt-2 flex flex-wrap items-center gap-3">
+                                <a id="price-warning-link" href="https://supabase.com/dashboard/project/upcepagjoehzvcgawaoa/sql/new"
+                                    target="_blank" rel="noopener" style="display:none"
+                                    class="items-center gap-1.5 text-xs font-bold underline">
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Actualizar la vista en el SQL Editor
+                                </a>
+                                <button type="button" id="price-warning-retry" onclick="cargarCampanas()" style="display:none"
+                                    class="items-center gap-1.5 text-xs font-bold underline">
+                                    <i class="fa-solid fa-rotate-right"></i> Reintentar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flete aéreo -->
+                <section>
+                    <h3 class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#1A5CFF] mb-3">Flete aéreo</h3>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-[#081F4D] text-white text-[10px] uppercase tracking-[0.12em]">
+                                    <th class="text-left font-semibold px-4 py-2.5">Concepto</th>
+                                    <th class="text-right font-semibold px-4 py-2.5">Tarifa</th>
+                                    <th class="text-right font-semibold px-4 py-2.5">Base</th>
+                                    <th class="text-right font-semibold px-4 py-2.5">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="border-t border-slate-100">
+                                    <td class="px-4 py-3">
+                                        <div class="font-semibold">Airfreight</div>
+                                        <div id="price-route" class="text-[11px] text-slate-500"></div>
+                                    </td>
+                                    <td id="price-rate" class="px-4 py-3 text-right text-slate-600 whitespace-nowrap">—</td>
+                                    <td id="price-kg" class="px-4 py-3 text-right text-slate-600 whitespace-nowrap">—</td>
+                                    <td id="price-airfreight" class="px-4 py-3 text-right font-bold whitespace-nowrap">—</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Gastos en origen -->
+                <section>
+                    <h3 class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#1A5CFF] mb-3">Gastos en origen</h3>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-[#EEF3FA] text-[#0E2F70] text-[10px] uppercase tracking-[0.12em]">
+                                    <th class="text-left font-semibold px-4 py-2.5">Concepto</th>
+                                    <th class="text-right font-semibold px-4 py-2.5">Tarifa</th>
+                                    <th class="text-right font-semibold px-4 py-2.5">Base</th>
+                                    <th class="text-right font-semibold px-4 py-2.5">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody id="price-origin-rows"></tbody>
+                            <tfoot>
+                                <tr class="border-t border-slate-200 bg-[#F6F9FC]">
+                                    <td colspan="3" class="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                                        Total cargos en origen
+                                    </td>
+                                    <td id="price-origin-total" class="px-4 py-2.5 text-right font-bold whitespace-nowrap">—</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Totales -->
+                <section class="rounded-2xl bg-gradient-to-r from-[#081F4D] to-[#123D8C] text-white p-5 sm:p-6">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 items-center">
+                        <div>
+                            <div class="text-[10px] uppercase tracking-[0.18em] text-[#26E6C4] font-bold">Total flete + origen</div>
+                            <div id="price-total-usd" class="text-2xl sm:text-3xl font-extrabold mt-1">—</div>
+                        </div>
+                        <div class="sm:border-l sm:border-white/15 sm:pl-5">
+                            <div class="text-[10px] uppercase tracking-[0.18em] text-[#26E6C4] font-bold">Total con destino (AWB)</div>
+                            <div id="price-grand-usd" class="text-2xl sm:text-3xl font-extrabold mt-1">—</div>
+                        </div>
+                        <div class="sm:border-l sm:border-white/15 sm:pl-5">
+                            <div class="text-[10px] uppercase tracking-[0.18em] text-[#26E6C4] font-bold">Equivalente en pesos</div>
+                            <div id="price-grand-clp" class="text-lg sm:text-xl font-bold mt-1">—</div>
+                            <div id="price-dolar-ref" class="text-[10px] text-slate-300 mt-0.5">Dólar observado: —</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Gastos en destino -->
+                <section>
+                    <h3 class="text-[11px] font-bold uppercase tracking-[0.18em] text-[#1A5CFF] mb-3">Gastos en destino</h3>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-[#EEF3FA] text-[#0E2F70] text-[10px] uppercase tracking-[0.12em]">
+                                    <th class="text-left font-semibold px-4 py-2.5">Concepto</th>
+                                    <th class="text-left font-semibold px-4 py-2.5">Observación</th>
+                                    <th class="text-right font-semibold px-4 py-2.5">Subtotal</th>
+                                </tr>
+                            </thead>
+                            <tbody id="price-dest-rows"></tbody>
+                            <tfoot>
+                                <tr class="border-t border-slate-200 bg-[#F6F9FC]">
+                                    <td colspan="2" class="px-4 py-2.5 text-right text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                                        Total cargos en destino
+                                    </td>
+                                    <td id="price-dest-total" class="px-4 py-2.5 text-right font-bold whitespace-nowrap">—</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </section>
+
+                <p id="price-note" class="text-[11px] leading-relaxed text-slate-500 border-t border-slate-200 pt-4">
+                    Valores referenciales en USD y CLP, sujetos a confirmación de espacio, disponibilidad de la aerolínea,
+                    recargos de combustible vigentes y fecha de embarque.
+                </p>
+            </div>
+
+            <!-- Estado sin campañas -->
+            <div id="price-empty" class="hidden px-6 py-16 text-center">
+                <i class="fa-solid fa-triangle-exclamation text-3xl text-amber-500"></i>
+                <p class="mt-3 font-semibold">No se pudieron cargar las campañas</p>
+                <p id="price-empty-msg" class="text-sm text-slate-500 mt-1 max-w-xl mx-auto">—</p>
+                <a href="https://supabase.com/dashboard/project/upcepagjoehzvcgawaoa/sql/new" target="_blank" rel="noopener"
+                    class="inline-flex items-center gap-2 mt-5 text-xs font-bold text-[#1A5CFF] hover:underline">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir SQL Editor de Supabase
+                </a>
+                <p class="text-[11px] text-slate-400 mt-2">
+                    Pega y ejecuta una vez el contenido de <span class="font-semibold">supabase_campaign_publico.sql</span>
+                </p>
+            </div>
+        </div>
+    </div>
+
     <script>
         let currentMode = 'air';
 
@@ -978,6 +1267,516 @@
         }
 
         cargarDolarObservado();
+    </script>
+
+    <!-- ============================================================
+         PRICE · Hoja de precio referencial
+         Flete = Peso Bruto (kg) × campaign.rate_kgvol
+         Campañas desde /api/campaign (app.py lee el .env)
+         ============================================================ -->
+    <script>
+        // Cargos por kilo del documento de ejemplo. Edita aquí si cambian las tarifas.
+        const PRICE_CONFIG = {
+            airportTransferPerKg: 0.15,
+            airportTransferMin: 65,
+            fuelPerKg: 0.55,
+            securityPerKg: 0.10,
+            screenPerKg: 0.10,
+            validezDias: 7
+        };
+
+        let CAMPANAS = [];
+        let campanaSeleccionada = null;
+        let campanasCargando = true;
+        let campanasOrigen = '';   // 'api' | 'campaign_public' | 'campaign'
+        let servicioActual = '';
+        let origenActual = '';
+        let folioPrice = '';
+
+        const priceNum = (n, d = 2) => Number(n || 0).toLocaleString('es-CL', { minimumFractionDigits: d, maximumFractionDigits: d });
+        const priceUsd = (n) => 'USD ' + priceNum(n);
+        const priceClp = (n) => 'CLP ' + Math.round(Number(n) || 0).toLocaleString('es-CL');
+        const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+        const priceEscape = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+        // rate_cost y profit son imprescindibles para el flete.
+        const tieneTarifa = (filas) => Array.isArray(filas) && filas.length > 0 &&
+            filas[0].rate_cost != null && filas[0].profit != null;
+
+        // Copia local de la tabla campaign (leída el 30/11/2026).
+        // Se usa solo si no hay datos en vivo con rate_cost y profit, para que el
+        // Price funcione abriendo index.html directamente, sin servidor.
+        const CAMPANAS_LOCALES = [
+            {
+                date: '30/11/2026', service: 'Airfreight', origin: 'USA', destination: 'Chile',
+                incoterms: 'FCA', cargo_type: 'General Cargo', transit_time: 1,
+                aol: 'MIA', aod: 'SCL', via: 'MIA-SCL', service_1: 'Main Deck',
+                kgs_total: 500, rate_cost: 2.1, profit: 225, rate_kgvol: 2.6625,
+                handling: 50, forwarding_fee: 75, sed: 35, remark: 'per awb',
+                desconsolidation: 120000, awb: 35
+            },
+            {
+                date: '30/11/2026', service: 'Airfreight', origin: 'ATL', destination: 'Chile',
+                incoterms: 'FCA', cargo_type: 'General Cargo', transit_time: 2,
+                aol: 'ATL', aod: 'SCL', via: 'ATL-SCL', service_1: 'Lower Deck',
+                kgs_total: 500, rate_cost: 1.9, profit: 225, rate_kgvol: 2.4625,
+                handling: 50, forwarding_fee: 75, sed: 35, remark: 'per shipment',
+                desconsolidation: 120000, awb: 35
+            }
+        ];
+
+        async function campanasDesdeApi() {
+            const resp = await fetch('/api/campaign', { cache: 'no-store' });
+            if (!resp.ok) throw new Error(`/api/campaign respondió HTTP ${resp.status}`);
+            const filas = await resp.json();
+            if (!Array.isArray(filas)) throw new Error('/api/campaign no devolvió una lista');
+            return filas;
+        }
+
+        async function campanasDesdeSupabase() {
+            if (!window.supabase) throw new Error('cliente Supabase no disponible');
+            const cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY_PUBLICABLE);
+
+            // Se lee con * porque la vista puede ser de una versión anterior
+            // (sin rate_cost ni profit) y pedir columnas inexistentes da error.
+            const consultar = async (tabla) => {
+                try {
+                    const { data, error } = await cliente.from(tabla).select('*').order('date', { ascending: false });
+                    if (error) return { tabla, filas: [], error: error.message };
+                    return { tabla, filas: data || [], error: null };
+                } catch (e) {
+                    return { tabla, filas: [], error: e.message };
+                }
+            };
+
+            const resultados = await Promise.all([consultar('campaign_public'), consultar('campaign')]);
+            const conFilas = resultados.filter((r) => r.filas.length);
+
+            if (!conFilas.length) {
+                throw new Error(resultados.map((r) => `${r.tabla}: ${r.error || 'sin filas'}`).join(' | '));
+            }
+
+            // Si alguna fuente trae rate_cost y profit, esa manda (necesarias para el flete).
+            const completa = conFilas.find((r) => tieneTarifa(r.filas));
+            const elegido = completa || conFilas[0];
+            campanasOrigen = elegido.tabla;
+            return elegido.filas;
+        }
+
+        // ===== Combos: service + origin -> fila de la tabla campaign =====
+        // Estos valores están siempre en los combos; si la tabla trae otros, se suman.
+        const SERVICIOS_BASE = ['Airfreight'];
+        const ORIGENES_BASE = ['USA', 'ATL'];
+
+        const normalizar = (v) => String(v == null ? '' : v).trim().toLowerCase();
+
+        const unirValores = (base, extras) => {
+            const vistos = new Set();
+            return [...base, ...extras].filter((v) => {
+                const k = normalizar(v);
+                if (!k || vistos.has(k)) return false;
+                vistos.add(k);
+                return true;
+            });
+        };
+
+        // 'date' viene como dd/mm/yyyy: se usa para preferir la campaña más reciente.
+        function fechaCampana(c) {
+            const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(c && c.date || ''));
+            return m ? Number(m[3]) * 10000 + Number(m[2]) * 100 + Number(m[1]) : 0;
+        }
+
+        function campanasDeServicio(servicio) {
+            const s = normalizar(servicio);
+            return CAMPANAS.filter((c) => normalizar(c.service) === s);
+        }
+
+        function campanasDeOrigen(servicio, origen) {
+            const o = normalizar(origen);
+            return campanasDeServicio(servicio).filter((c) => normalizar(c.origin) === o);
+        }
+
+        function buscarCampana(servicio, origen) {
+            const filas = campanasDeOrigen(servicio, origen);
+            if (!filas.length) return null;
+            return filas.slice().sort((a, b) => fechaCampana(b) - fechaCampana(a))[0];
+        }
+
+        function llenarComboServicios() {
+            const select = document.getElementById('service-select');
+            if (!select) return;
+
+            const servicios = unirValores(SERVICIOS_BASE, CAMPANAS.map((c) => c.service));
+            select.innerHTML = '';
+
+            servicios.forEach((s) => {
+                const opt = document.createElement('option');
+                opt.value = s;
+                opt.textContent = s;
+                select.appendChild(opt);
+            });
+
+            if (!servicios.some((s) => normalizar(s) === normalizar(servicioActual))) {
+                servicioActual = servicios[0];
+            }
+            select.value = servicioActual;
+        }
+
+        function llenarComboOrigenes(servicio, origenPreferido) {
+            const select = document.getElementById('origin-select');
+            if (!select) return;
+
+            const origenes = unirValores(ORIGENES_BASE, campanasDeServicio(servicio).map((c) => c.origin));
+            select.innerHTML = '';
+
+            origenes.forEach((o) => {
+                const opt = document.createElement('option');
+                opt.value = o;
+                opt.textContent = o;
+                select.appendChild(opt);
+            });
+
+            const elegido = origenes.find((o) => normalizar(o) === normalizar(origenPreferido)) || origenes[0];
+            select.value = elegido;
+            origenActual = elegido;
+        }
+
+        function actualizarCampanaDesdeCombos() {
+            campanaSeleccionada = buscarCampana(servicioActual, origenActual);
+            const modal = document.getElementById('price-modal');
+            if (modal && !modal.classList.contains('hidden')) renderPrice();
+        }
+
+        function seleccionarServicio(valor) {
+            servicioActual = valor;
+            llenarComboOrigenes(servicioActual, origenActual);
+            actualizarCampanaDesdeCombos();
+        }
+
+        function seleccionarOrigen(valor) {
+            origenActual = valor;
+            actualizarCampanaDesdeCombos();
+        }
+
+        function llenarCombos() {
+            llenarComboServicios();
+            llenarComboOrigenes(servicioActual, origenActual);
+            actualizarCampanaDesdeCombos();
+        }
+
+        async function cargarCampanas() {
+            const errores = [];
+            const fuentes = [];
+
+            if (location.protocol === 'http:' || location.protocol === 'https:') {
+                try {
+                    fuentes.push({ origen: 'api', filas: await campanasDesdeApi() });
+                } catch (e) {
+                    errores.push('API: ' + e.message);
+                }
+            }
+
+            // Si el servidor ya entregó rate_cost y profit, no hace falta consultar Supabase.
+            if (!(fuentes[0] && tieneTarifa(fuentes[0].filas))) {
+                try {
+                    const filas = await campanasDesdeSupabase();
+                    fuentes.push({ origen: campanasOrigen, filas });
+                } catch (e) {
+                    errores.push('Supabase: ' + e.message);
+                }
+            }
+
+            // Copia local incluida en el archivo: último recurso, abriendo index.html directo.
+            fuentes.push({ origen: 'local', filas: CAMPANAS_LOCALES });
+
+            const conFilas = fuentes.filter((f) => f.filas.length);
+            const completa = conFilas.find((f) => tieneTarifa(f.filas));
+            const elegida = completa || conFilas[0];
+
+            CAMPANAS = elegida ? elegida.filas : [];
+            campanasOrigen = elegida ? elegida.origen : '';
+
+            if (!CAMPANAS.length) {
+                errores.push('no se pudo leer campaign ni la copia local');
+                console.warn('[Price]', errores.join(' | '));
+            }
+            window.campanasError = errores.join(' | ');
+            campanasCargando = false;
+            llenarCombos();
+
+            const modal = document.getElementById('price-modal');
+            if (modal && !modal.classList.contains('hidden')) renderPrice();
+        }
+
+        function abrirPrice() {
+            const modal = document.getElementById('price-modal');
+            if (!modal) return;
+            if (!folioPrice) {
+                const ahora = new Date();
+                const stamp = `${String(ahora.getFullYear()).slice(2)}${String(ahora.getMonth() + 1).padStart(2, '0')}${String(ahora.getDate()).padStart(2, '0')}`;
+                folioPrice = `PRICE-${stamp}-${Math.floor(100 + Math.random() * 900)}`;
+            }
+            modal.classList.remove('hidden');
+            document.body.classList.add('price-print');
+            document.body.style.overflow = 'hidden';
+            renderPrice();
+        }
+
+        function openPriceModal() {
+            abrirPrice();
+        }
+
+        function closePriceModal() {
+            const modal = document.getElementById('price-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            document.body.classList.remove('price-print');
+            document.body.style.overflow = '';
+        }
+
+        function imprimirPrice() {
+            if (!document.body.classList.contains('price-print')) abrirPrice();
+            window.print();
+        }
+
+        // Flete de la campaña, equivalente a:  =SI(E2=0;0;SI(E2<=500;E2*rate_cost+profit;0))
+        // kg = Peso Bruto · rate_cost = tarifa por kg · profit = cargo fijo
+        // El tope (500 kg) sale de kgs_total de la campaña.
+        function calcularFlete(peso, campana) {
+            const kg = Number(peso) || 0;
+            const limite = Number(campana && campana.kgs_total) || 500;
+            const rateCost = Number(campana && campana.rate_cost);
+            const profit = Number(campana && campana.profit);
+
+            // La vista pública antigua no traía estas columnas: se avisa en vez de calcular mal.
+            if (!campana || campana.rate_cost == null || campana.profit == null) {
+                return { valor: 0, motivo: 'sin-tarifa', limite, rateCost: 0, profit: 0 };
+            }
+            if (kg <= 0) {
+                return { valor: 0, motivo: 'sin-peso', limite, rateCost, profit };
+            }
+            if (kg > limite) {
+                return { valor: 0, motivo: 'fuera-de-rango', limite, rateCost, profit };
+            }
+            return { valor: kg * rateCost + profit, motivo: 'ok', limite, rateCost, profit };
+        }
+
+        function calcularPrice(peso, campana) {
+            const c = campana || {};
+            const flete = calcularFlete(peso, c);
+            const airfreight = flete.valor;
+            const cotizable = flete.motivo === 'ok';
+
+            const airportTransfer = Math.max(Number(PRICE_CONFIG.airportTransferMin) || 0, peso * Number(PRICE_CONFIG.airportTransferPerKg));
+            const fuel = peso * Number(PRICE_CONFIG.fuelPerKg);
+            const security = peso * Number(PRICE_CONFIG.securityPerKg);
+            const screen = peso * Number(PRICE_CONFIG.screenPerKg);
+
+            const handling = Number(c.handling) || 0;
+            const forwarding = Number(c.forwarding_fee) || 0;
+            const sed = Number(c.sed) || 0;
+
+            const originTotal = handling + forwarding + sed + airportTransfer + fuel + security + screen;
+            const totalUsd = airfreight + originTotal;
+            const awb = Number(c.awb) || 0;
+            const desconsolidacion = Number(c.desconsolidation) || 0;
+            const granUsd = totalUsd + awb;
+
+            const dolar = window.dolarObservado && Number(window.dolarObservado.valor) > 0
+                ? Number(window.dolarObservado.valor) : null;
+            // Se calcula con el dólar en centavos para evitar errores de redondeo flotante.
+            const granClp = dolar
+                ? Math.round((granUsd * Math.round(dolar * 100)) / 100) + desconsolidacion
+                : null;
+
+            return {
+                flete, cotizable, airfreight, airportTransfer, fuel, security, screen,
+                handling, forwarding, sed, originTotal, totalUsd,
+                awb, desconsolidacion, granUsd,
+                dolar, granClp
+            };
+        }
+
+        function renderPrice() {
+            const cuerpo = document.getElementById('price-body');
+            const vacio = document.getElementById('price-empty');
+            const c = campanaSeleccionada;
+
+            if (!c) {
+                if (cuerpo) cuerpo.classList.add('hidden');
+                if (vacio) vacio.classList.remove('hidden');
+                setText('price-empty-msg', campanasCargando
+                    ? 'Cargando campañas desde la tabla campaign…'
+                    : (CAMPANAS.length
+                        ? `No hay una campaña registrada para Servicio "${servicioActual || '—'}" + Origen "${origenActual || '—'}".`
+                        : 'No se pudieron leer las campañas. Ejecuta una vez el archivo supabase_campaign_publico.sql en Supabase (SQL Editor) para habilitar la lectura pública; mientras tanto puedes abrir la página con iniciar.bat.'));
+                return;
+            }
+
+            if (cuerpo) cuerpo.classList.remove('hidden');
+            if (vacio) vacio.classList.add('hidden');
+
+            const peso = parseFloat(document.getElementById('air-weight')?.value) || 0;
+            const p = calcularPrice(peso, c);
+
+            // Aviso cuando el peso no permite calcular el flete
+            const aviso = document.getElementById('price-warning');
+            const avisoTexto = document.getElementById('price-warning-text');
+            const avisoLink = document.getElementById('price-warning-link');
+            const avisoRetry = document.getElementById('price-warning-retry');
+            if (aviso && avisoTexto) {
+                if (p.cotizable) {
+                    aviso.classList.add('hidden');
+                } else {
+                    if (p.flete.motivo === 'sin-tarifa') {
+                        avisoTexto.textContent = campanasOrigen === 'api'
+                            ? 'El servidor app.py que está en marcha es de una versión anterior y no entrega rate_cost ni profit. Cierra su ventana negra y vuelve a abrir iniciar.bat.'
+                            : 'La vista campaign_public no incluye rate_cost ni profit (fue creada antes). Ejecuta de nuevo supabase_campaign_publico.sql para actualizarla; los datos siguen intactos en la tabla campaign.';
+                    } else if (p.flete.motivo === 'sin-peso') {
+                        avisoTexto.textContent = 'Ingresa un Peso Bruto (kg) mayor que 0 en "Parámetros de Embarque Aéreo" para calcular el flete.';
+                    } else {
+                        avisoTexto.textContent = `El Peso Bruto (${priceNum(peso, 0)} kg) supera el máximo de esta campaña (${priceNum(p.flete.limite, 0)} kg). No hay tarifa aplicable para ese peso.`;
+                    }
+                    aviso.classList.remove('hidden');
+                }
+            }
+            const sinTarifa = !p.cotizable && p.flete.motivo === 'sin-tarifa';
+            if (avisoLink) {
+                // El enlace al SQL solo sirve cuando el problema es la vista.
+                avisoLink.style.display = (sinTarifa && campanasOrigen !== 'api') ? 'inline-flex' : 'none';
+            }
+            if (avisoRetry) {
+                avisoRetry.style.display = sinTarifa ? 'inline-flex' : 'none';
+            }
+
+            // Cabecera
+            const hoy = new Date();
+            const valida = new Date(hoy.getTime() + Number(PRICE_CONFIG.validezDias) * 86400000);
+            const fechaCorta = (d) => d.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            setText('price-date', fechaCorta(hoy));
+            setText('price-validity', fechaCorta(valida));
+            setText('price-folio', folioPrice || '—');
+            setText('price-incoterms-top', `INCOTERM ${c.incoterms || '—'}`);
+
+            const origenBadge = document.getElementById('price-source');
+            if (origenBadge) origenBadge.style.display = campanasOrigen === 'local' ? 'inline-flex' : 'none';
+
+            // Detalle del embarque
+            setText('price-origin', c.origin || '—');
+            setText('price-destination', c.destination || '—');
+            setText('price-incoterms', c.incoterms || '—');
+            setText('price-cargo', c.cargo_type || '—');
+            setText('price-transit', c.transit_time != null ? `${c.transit_time} día(s)` : '—');
+            setText('price-aol', c.aol || '—');
+            setText('price-aod', c.aod || '—');
+            setText('price-via', c.via || '—');
+            setText('price-service', [c.service, c.service_1].filter(Boolean).join(' · ') || '—');
+            setText('price-kg-total', `${priceNum(peso, 0)} kg`);
+
+            // Flete
+            setText('price-route', `${c.aol || ''} → ${c.aod || ''} · tarifa base + cargo fijo`);
+            setText('price-rate', p.flete.motivo === 'sin-tarifa'
+                ? '—'
+                : `USD ${priceNum(p.flete.rateCost, 4)}/kg + USD ${priceNum(p.flete.profit, 0)}`);
+            setText('price-kg', `${priceNum(peso, 0)} kg`);
+            setText('price-airfreight', priceUsd(p.airfreight));
+
+            // Gastos en origen
+            const filas = [
+                { concepto: 'Handling', nota: '' , tarifa: '—', base: '—', valor: p.handling },
+                { concepto: 'Forwarding fee', nota: '', tarifa: '—', base: '—', valor: p.forwarding },
+                { concepto: 'SED', nota: '', tarifa: '—', base: '—', valor: p.sed },
+                {
+                    concepto: 'Airport transfer',
+                    nota: `mínimo USD ${priceNum(PRICE_CONFIG.airportTransferMin)}`,
+                    tarifa: `USD ${priceNum(PRICE_CONFIG.airportTransferPerKg)}/kg`,
+                    base: `${priceNum(peso, 0)} kg`,
+                    valor: p.airportTransfer
+                },
+                { concepto: 'Fuel', nota: '', tarifa: `USD ${priceNum(PRICE_CONFIG.fuelPerKg)}/kg`, base: `${priceNum(peso, 0)} kg`, valor: p.fuel },
+                { concepto: 'Security', nota: '', tarifa: `USD ${priceNum(PRICE_CONFIG.securityPerKg)}/kg`, base: `${priceNum(peso, 0)} kg`, valor: p.security },
+                { concepto: 'Screen', nota: '', tarifa: `USD ${priceNum(PRICE_CONFIG.screenPerKg)}/kg`, base: `${priceNum(peso, 0)} kg`, valor: p.screen }
+            ];
+
+            const tbodyOrigen = document.getElementById('price-origin-rows');
+            if (tbodyOrigen) {
+                tbodyOrigen.innerHTML = filas.map((f) => `
+                    <tr class="border-t border-slate-100">
+                        <td class="px-4 py-2.5">
+                            <div class="font-medium">${f.concepto}</div>
+                            ${f.nota ? `<div class="text-[10px] text-slate-400">${f.nota}</div>` : ''}
+                        </td>
+                        <td class="px-4 py-2.5 text-right text-slate-600 whitespace-nowrap">${f.tarifa}</td>
+                        <td class="px-4 py-2.5 text-right text-slate-600 whitespace-nowrap">${f.base}</td>
+                        <td class="px-4 py-2.5 text-right font-semibold whitespace-nowrap">${priceUsd(f.valor)}</td>
+                    </tr>`).join('');
+            }
+
+            setText('price-origin-total', priceUsd(p.originTotal));
+
+            const fechaDolar = window.dolarObservado
+                ? (typeof formatearFechaDolar === 'function'
+                    ? formatearFechaDolar(window.dolarObservado.fecha)
+                    : window.dolarObservado.fecha)
+                : '';
+            if (p.cotizable) {
+                setText('price-total-usd', priceUsd(p.totalUsd));
+                setText('price-grand-usd', priceUsd(p.granUsd));
+                setText('price-grand-clp', p.granClp != null ? priceClp(p.granClp) : 'CLP —');
+            } else {
+                setText('price-total-usd', '—');
+                setText('price-grand-usd', '—');
+                setText('price-grand-clp', '—');
+            }
+            setText('price-dolar-ref', p.dolar
+                ? `Dólar observado: $${priceNum(p.dolar)}${fechaDolar ? ' · ' + fechaDolar : ''}`
+                : 'Dólar observado: no disponible');
+
+            // Gastos en destino
+            const tbodyDestino = document.getElementById('price-dest-rows');
+            if (tbodyDestino) {
+                tbodyDestino.innerHTML = `
+                    <tr class="border-t border-slate-100">
+                        <td class="px-4 py-3">
+                            <div class="font-medium">Desconsolidación</div>
+                        </td>
+                        <td class="px-4 py-3 text-slate-600">${priceEscape(c.remark || 'per awb')}</td>
+                        <td class="px-4 py-3 text-right font-semibold whitespace-nowrap">${priceClp(p.desconsolidacion)}</td>
+                    </tr>
+                    <tr class="border-t border-slate-100">
+                        <td class="px-4 py-3">
+                            <div class="font-medium">AWB</div>
+                        </td>
+                        <td class="px-4 py-3 text-slate-600">per shipment</td>
+                        <td class="px-4 py-3 text-right font-semibold whitespace-nowrap">${priceUsd(p.awb)}</td>
+                    </tr>`;
+            }
+            setText('price-dest-total', `${priceClp(p.desconsolidacion)} + ${priceUsd(p.awb)}`);
+            setText('price-note', `Valores referenciales en USD y CLP, sujetos a confirmación de espacio, disponibilidad de la aerolínea, recargos de combustible vigentes y fecha de embarque. Flete = Peso Bruto (${priceNum(peso, 0)} kg) × tarifa base + cargo fijo de la campaña, hasta un máximo de ${priceNum(p.flete.limite, 0)} kg; sobre ese peso no hay tarifa aplicable.${campanasOrigen === 'local' ? ' Datos de campaña desde una copia local incluida en el archivo.' : ''}`);
+        }
+
+        // Logotipo: reutiliza el del navbar para no duplicar la imagen.
+        (function initPrice() {
+            const logoNav = document.querySelector('header img');
+            const logoPrice = document.getElementById('price-logo');
+            if (logoNav && logoPrice) logoPrice.src = logoNav.src;
+
+            const modal = document.getElementById('price-modal');
+            if (modal) {
+                modal.addEventListener('click', (e) => { if (e.target === modal) closePriceModal(); });
+            }
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closePriceModal();
+            });
+            document.getElementById('air-weight')?.addEventListener('input', () => {
+                if (modal && !modal.classList.contains('hidden')) renderPrice();
+            });
+
+            cargarCampanas().then(() => {
+                // Enlace directo: abrir la hoja con http://localhost:5000/#price
+                if (location.hash === '#price' || location.hash === '#price-modal') abrirPrice();
+            });
+        })();
     </script>
 </body>
 </html>
