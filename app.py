@@ -18,10 +18,15 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 
 app = Flask(__name__, static_folder="static")
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 
 @app.route("/")
 def inicio():
-    """Entrega la página del calendario."""
+    """Entrega el cotizador (index.html de la raíz del proyecto)."""
+    if os.path.exists(os.path.join(BASE_DIR, "index.html")):
+        return send_from_directory(BASE_DIR, "index.html")
+    # Respaldo: la vista de calendario que vive en static/
     return send_from_directory(app.static_folder, "index.html")
 
 
