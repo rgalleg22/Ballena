@@ -1269,9 +1269,12 @@
         cargarDolarObservado();
     </script>
 
+    <!-- Copia local de campañas (se regenera desde el panel de administración) -->
+    <script src="campaign_local.js"></script>
+
     <!-- ============================================================
          PRICE · Hoja de precio referencial
-         Flete = Peso Bruto (kg) × campaign.rate_kgvol
+         Flete = kg × rate_cost + profit (tope kgs_total)
          Campañas desde /api/campaign (app.py lee el .env)
          ============================================================ -->
     <script>
@@ -1303,27 +1306,10 @@
         const tieneTarifa = (filas) => Array.isArray(filas) && filas.length > 0 &&
             filas[0].rate_cost != null && filas[0].profit != null;
 
-        // Copia local de la tabla campaign (leída el 30/11/2026).
-        // Se usa solo si no hay datos en vivo con rate_cost y profit, para que el
-        // Price funcione abriendo index.html directamente, sin servidor.
-        const CAMPANAS_LOCALES = [
-            {
-                date: '30/11/2026', service: 'Airfreight', origin: 'USA', destination: 'Chile',
-                incoterms: 'FCA', cargo_type: 'General Cargo', transit_time: 1,
-                aol: 'MIA', aod: 'SCL', via: 'MIA-SCL', service_1: 'Main Deck',
-                kgs_total: 500, rate_cost: 2.1, profit: 225, rate_kgvol: 2.6625,
-                handling: 50, forwarding_fee: 75, sed: 35, remark: 'per awb',
-                desconsolidation: 120000, awb: 35
-            },
-            {
-                date: '30/11/2026', service: 'Airfreight', origin: 'ATL', destination: 'Chile',
-                incoterms: 'FCA', cargo_type: 'General Cargo', transit_time: 2,
-                aol: 'ATL', aod: 'SCL', via: 'ATL-SCL', service_1: 'Lower Deck',
-                kgs_total: 500, rate_cost: 1.9, profit: 225, rate_kgvol: 2.4625,
-                handling: 50, forwarding_fee: 75, sed: 35, remark: 'per shipment',
-                desconsolidation: 120000, awb: 35
-            }
-        ];
+        // Copia local de la tabla campaign, generada por el panel de administración
+        // (campaign_local.js). Se usa solo si no hay datos en vivo con rate_cost y profit,
+        // para que el Price funcione abriendo index.html directamente, sin servidor.
+        const CAMPANAS_LOCALES = Array.isArray(window.CAMPANAS_LOCALES) ? window.CAMPANAS_LOCALES : [];
 
         async function campanasDesdeApi() {
             const resp = await fetch('/api/campaign', { cache: 'no-store' });
