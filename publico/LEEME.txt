@@ -1,0 +1,16 @@
+CARPETA PÚBLICA DEL COTIZADOR
+=============================
+
+Esta carpeta es la que se publica en internet (Render Static Site, Netlify,
+Vercel, Cloudflare Pages, etc.). Solo contiene los archivos que necesita el
+navegador:
+
+  - index.html          Cotizador + hoja Price
+  - campaign_local.js   Copia de las campañas (se regenera desde el panel local)
+
+IMPORTANTE
+  - No subas .env, app.py, admin.html ni los .bat: son de uso local.
+  - Si cambias campañas con administrar.bat, vuelve a ejecutar
+    publicar_web.bat para actualizar esta carpeta y luego sube los cambios.
+  - Con un Render Static Site la página carga al instante: no se duerme y no
+    aparece la pantalla de bienvenida de Render.
